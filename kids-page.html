@@ -1553,6 +1553,73 @@ body {
   fill: none;
 }
 
+/* Hero notice pill: Chiba studio coming soon */
+.hero-soon {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 1.8rem;
+  padding: 0.85rem 1.1rem 0.9rem 1.4rem;
+  border-radius: 18px;
+  text-align: left;
+  text-decoration: none;
+  color: var(--white);
+  background:
+    radial-gradient(220px 120px at 0% 120%, rgba(255,107,53,0.6), transparent 70%),
+    #17110E;
+  box-shadow: 0 14px 36px rgba(45,20,10,0.35);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.hero-soon:hover { transform: translateY(-3px); box-shadow: 0 18px 44px rgba(45,20,10,0.42); }
+.hero-soon-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.26em;
+  color: var(--yellow);
+}
+.hero-soon-k i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yellow);
+  animation: studioSoonPulse 1.6s ease-in-out infinite;
+}
+.hero-soon-row { display: flex; align-items: center; gap: 0.9rem; }
+.hero-soon-row b {
+  font-family: 'Oswald', sans-serif;
+  font-weight: 800;
+  font-size: 2.7rem;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  background: linear-gradient(100deg, #fff 20%, var(--yellow) 65%, var(--orange));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-soon-jp { font-size: 0.82rem; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+.hero-soon-jp strong { font-size: 1rem; font-weight: 900; color: var(--yellow); }
+.hero-soon-row em {
+  width: 38px;
+  height: 38px;
+  margin-left: 0.6rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, var(--orange), var(--coral));
+}
+.hero-soon-row em svg { width: 18px; height: 18px; stroke: var(--white); stroke-width: 2.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 768px) {
+  .hero-soon { margin-bottom: 1.3rem; padding: 0.75rem 0.9rem 0.8rem 1.1rem; }
+  .hero-soon-row b { font-size: 2.3rem; }
+  .hero-soon-row { gap: 0.7rem; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-soon-k i { animation: none; } }
+
 /* Studio cards: live (Wakaba / Inage) = bright, Chiba (coming soon) = dark */
 .studio-card.studio-live {
   text-align: left;
@@ -3015,6 +3082,14 @@ body {
     <div class="hero-dot"></div>
   </div>
   <div class="hero-content">
+    <a href="#studios" class="hero-soon">
+      <span class="hero-soon-k"><i></i>NEW STUDIO ✦ COMING SOON</span>
+      <span class="hero-soon-row">
+        <b>CHIBA</b>
+        <span class="hero-soon-jp">千葉スタジオ<br><strong>開講決定</strong></span>
+        <em><svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></em>
+      </span>
+    </a>
     <div class="hero-eyebrow">BEAT THE MIX DANCE STUDIO</div>
     <h1 class="hero-title">KIDS</h1>
     <p class="hero-subtitle">4歳から。ダンスで育てる、がんばる力とつよい心</p>
