@@ -2364,6 +2364,35 @@ body.category-future .navbar {
   color: rgba(212, 168, 83, 0.85);
 }
 
+/* Admin only: way into the facility reservation pages (same family as the class cards, half height) */
+.cat-facility-card {
+  width: 100%;
+  max-width: calc(600px + 1.5rem);
+  margin: 0 auto 1.5rem;
+  padding: 1.1rem 1.4rem;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: #1f1d1a;
+  color: #fff;
+  box-shadow: 0 8px 30px rgba(31, 29, 26, 0.22);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  cursor: pointer;
+  text-align: left;
+  font-family: 'Noto Sans JP', sans-serif;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.cat-facility-card:hover { transform: translateY(-4px); box-shadow: 0 12px 36px rgba(0,0,0,0.2); }
+.cat-facility-card:active { transform: translateY(-1px); }
+.cat-facility-card svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.cfc-icon { width: 34px; height: 34px; color: #ff8a00; }
+.cfc-arrow { width: 22px; height: 22px; color: rgba(255,255,255,0.6); margin-left: auto; }
+.cfc-text { display: flex; flex-direction: column; gap: 0.15rem; }
+.cfc-name { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 1.45rem; letter-spacing: 0.15em; line-height: 1.1; }
+.cfc-sub { font-size: 0.85rem; opacity: 0.85; display: flex; align-items: center; gap: 0.3rem; }
+.cfc-badge { font-family: 'Oswald', sans-serif; font-size: 0.65rem; letter-spacing: 0.1em; background: #ff8a00; color: #1f1d1a; border-radius: 4px; padding: 0.05rem 0.4rem; font-weight: 700; }
+
 /* Switch category button in navbar */
 .navbar-switch-cat {
   background: none;
@@ -2617,7 +2646,11 @@ body.category-future .navbar {
     <div class="cat-select-logo">BEAT THE MIX</div>
     <h2 class="cat-select-title">SELECT YOUR CLASS</h2>
     <p class="cat-select-subtitle">クラスを選択してください</p>
-    <button type="button" id="admin-facility-btn" onclick="openFacilityBoard()" style="display:none;width:100%;max-width:520px;margin:0 auto 1.2rem;padding:1rem 1.2rem;border:2px solid #ff8a00;border-radius:16px;background:#fff;color:#c25400;box-shadow:0 4px 14px rgba(0,0,0,0.08);font-weight:800;font-size:1.05rem;letter-spacing:0.05em;cursor:pointer">&#127970; 施設予約<span style="display:block;font-size:0.78rem;font-weight:500;color:#555;margin-top:0.25rem">抽選・先着の状況／毎月の枠を変える（管理者だけ）</span></button>
+    <button type="button" id="admin-facility-btn" class="cat-facility-card" onclick="openFacilityBoard()" style="display:none">
+      <svg class="cfc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-5h6v5M9 11h.01M15 11h.01"/></svg>
+      <span class="cfc-text"><span class="cfc-name">FACILITY</span><span class="cfc-sub">施設予約　<span class="cfc-badge">ADMIN</span></span></span>
+      <svg class="cfc-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
     <div class="cat-select-cards">
       <button class="cat-select-card kids-card" onclick="selectCategory('kids')">
         <span class="cat-select-card-icon">&#9733;</span>
@@ -2938,7 +2971,7 @@ function showCategorySelectScreen() {
   var screen = document.getElementById('category-select-screen');
   screen.classList.remove('hidden');
   var facBtn = document.getElementById('admin-facility-btn');
-  if (facBtn) facBtn.style.display = isAdminMode ? 'block' : 'none';
+  if (facBtn) facBtn.style.display = isAdminMode ? 'flex' : 'none';
   // Hide main content if visible
   var mainContent = document.getElementById('main-content');
   mainContent.style.display = 'none';
