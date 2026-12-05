@@ -2617,6 +2617,7 @@ body.category-future .navbar {
     <div class="cat-select-logo">BEAT THE MIX</div>
     <h2 class="cat-select-title">SELECT YOUR CLASS</h2>
     <p class="cat-select-subtitle">クラスを選択してください</p>
+    <button type="button" id="admin-facility-btn" onclick="openFacilityBoard()" style="display:none;width:100%;max-width:520px;margin:0 auto 1.2rem;padding:1rem 1.2rem;border:2px solid #ff8a00;border-radius:16px;background:#fff;color:#c25400;box-shadow:0 4px 14px rgba(0,0,0,0.08);font-weight:800;font-size:1.05rem;letter-spacing:0.05em;cursor:pointer">&#127970; 施設予約<span style="display:block;font-size:0.78rem;font-weight:500;color:#555;margin-top:0.25rem">抽選・先着の状況／毎月の枠を変える（管理者だけ）</span></button>
     <div class="cat-select-cards">
       <button class="cat-select-card kids-card" onclick="selectCategory('kids')">
         <span class="cat-select-card-icon">&#9733;</span>
@@ -2936,6 +2937,8 @@ var demoAnnouncements = [
 function showCategorySelectScreen() {
   var screen = document.getElementById('category-select-screen');
   screen.classList.remove('hidden');
+  var facBtn = document.getElementById('admin-facility-btn');
+  if (facBtn) facBtn.style.display = isAdminMode ? 'block' : 'none';
   // Hide main content if visible
   var mainContent = document.getElementById('main-content');
   mainContent.style.display = 'none';
@@ -2966,6 +2969,24 @@ function signOut() {
   sessionStorage.removeItem('btm_mode');
   sessionStorage.removeItem('btm_category');
   location.reload();
+}
+
+// Admin only: open the facility reservation site, signing in with the admin password already entered here.
+// The member password is rejected there, so members cannot get in.
+function openFacilityBoard() {
+  if (!isAdminMode || !ADMIN_PASSWORD) return;
+  var f = document.createElement('form');
+  f.method = 'POST';
+  f.action = 'https://btm-yoyaku-wzwon0clj7d8.pages.dev/__login';
+  f.target = '_blank';
+  [['pass', ADMIN_PASSWORD], ['next', '/board']].forEach(function (kv) {
+    var i = document.createElement('input');
+    i.type = 'hidden'; i.name = kv[0]; i.value = kv[1];
+    f.appendChild(i);
+  });
+  document.body.appendChild(f);
+  f.submit();
+  f.remove();
 }
 
 function openHelp() {
@@ -3013,6 +3034,7 @@ function showMainContent() {
       '<div class="tab-slider" id="tab-slider"></div>' +
       '<button class="tab-button active" data-tab="schedule">スケジュール管理</button>' +
       '<button class="tab-button" data-tab="admin-announce">お知らせ管理</button>';
+
 
     // Add admin panels (only if not already added)
     if (!document.getElementById('panel-admin-announce')) {
