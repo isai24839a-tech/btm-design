@@ -2626,6 +2626,13 @@ body.category-future .navbar {
     font-size: 0.8rem;
   }
 }
+/* Warm start: kept copy on screen until the fresh data arrives (2026-12-07) */
+#cal-stale-bar { display:flex; align-items:center; gap:8px; margin:0 0 8px; padding:7px 12px; border-radius:10px; background:#FFF8E1; color:#8D6E00; font-size:0.82rem; font-weight:600; }
+.cal-stale-dot { width:12px; height:12px; border-radius:50%; border:2px solid #E0B000; border-top-color:transparent; animation:calStaleSpin .8s linear infinite; flex:none; }
+@keyframes calStaleSpin { to { transform:rotate(360deg); } }
+body.cal-stale .slot-book-btn { opacity:.55; }
+#flash-note { position:fixed; left:50%; bottom:24px; transform:translate(-50%, 20px); background:#222; color:#fff; padding:10px 16px; border-radius:12px; font-size:0.88rem; max-width:calc(100vw - 32px); opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:9999; text-align:center; }
+#flash-note.on { opacity:1; transform:translate(-50%, 0); }
 </style>
 <link rel="manifest" href="/manifest-members.json">
 <meta name="theme-color" content="#FF6B35">
@@ -2852,7 +2859,44 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby_j23qQkb6hhZ9
 // GAS Web app の読み取り専用 fetch。Google 側の一時的な 404/5xx・空応答を1回のミスで「データなし」にせず、
 // 短い間隔で最大3回まで再試行する（予約などの書き込みリクエストには使わない）。
 // 1回あたり40秒で打ち切る（正常時の遅い側でも約44秒以内には返っていた実測に合わせた上限。それ以上は 404 に落ちるケース）。
+// ===== Warm start (2026-12-07): the calendar is drawn at once from the copy kept on this phone, then replaced
+// by the fresh data. While it is the old copy (calendarStale) booking waits for the fresh data. =====
+var GAS_LS_PREFIX = 'btm_gascache_v1:';
+var GAS_LS_ACTIONS = ['slots', 'list', 'regularlessons', 'regularholidays', 'lessoncancels', 'lessonnotes', 'capacityoverrides', 'irregularholidays'];
+var GAS_LS_MAX_AGE = 3 * 24 * 3600 * 1000;
+var GAS_REPLAY = false;          // true only while initCalendar replays the kept copy
+var calendarStale = false;
+var pendingBookingSlot = null;
+function gasAction_(url) { var m = String(url).match(/[?&]action=([^&]+)/); return m ? m[1].toLowerCase() : ''; }
+function gasLsGet_(action) {
+  try {
+    var v = JSON.parse(localStorage.getItem(GAS_LS_PREFIX + action) || 'null');
+    return (v && v.d !== undefined && Date.now() - v.t < GAS_LS_MAX_AGE) ? v.d : null;
+  } catch (e) { return null; }
+}
+function gasLsPut_(action, data) {
+  try { localStorage.setItem(GAS_LS_PREFIX + action, JSON.stringify({ t: Date.now(), d: data })); } catch (e) {}
+}
+function gasLsClear_() {
+  try { GAS_LS_ACTIONS.forEach(function(a) { localStorage.removeItem(GAS_LS_PREFIX + a); }); } catch (e) {}
+}
+function canWarmStart_() {
+  return !DEMO_MODE && !!APPS_SCRIPT_URL && GAS_LS_ACTIONS.every(function(a) { return gasLsGet_(a) !== null; });
+}
+
 function fetchGasJson(url, tries) {
+  var action = gasAction_(url);
+  if (GAS_REPLAY) {
+    var kept = gasLsGet_(action);
+    return kept !== null ? Promise.resolve(kept) : Promise.reject(new Error('no kept copy'));
+  }
+  return fetchGasJsonNet_(url, tries).then(function(data) {
+    if (GAS_LS_ACTIONS.indexOf(action) >= 0 && Array.isArray(data)) gasLsPut_(action, data);
+    return data;
+  });
+}
+
+function fetchGasJsonNet_(url, tries) {
   tries = tries || 3;
   var attempt = 0;
   function once() {
@@ -3046,6 +3090,7 @@ function showCategorySelect() {
 }
 
 function signOut() {
+  gasLsClear_();
   sessionStorage.removeItem('btm_key');
   sessionStorage.removeItem('btm_mode');
   sessionStorage.removeItem('btm_category');
@@ -3271,7 +3316,27 @@ function initCalendar() {
   }
 
   function tryRender() {
-    if (slotsReady && regularsReady) renderCalendar();
+    if (!(slotsReady && regularsReady)) return;
+    var wasStale = calendarStale;
+    setCalendarStale_(false);
+    renderCalendar();
+    if (wasStale && selectedDate) renderDayLessons(selectedDate);
+    runPendingBooking_();
+  }
+
+  // Warm start: draw the kept copy now (bookings stay locked until the fresh data below arrives)
+  if (canWarmStart_()) {
+    var keptSlots = false, keptRegulars = false;
+    var keptRender = function() { if (keptSlots && keptRegulars && calendarStale) renderCalendar(); };
+    setCalendarStale_(true);
+    GAS_REPLAY = true;
+    try {
+      fetchSlotsFromAPI(function() { keptSlots = true; keptRender(); });
+      fetchRegularLessons(function() { keptRegulars = true; keptRender(); });
+      fetchRegularHolidays(); fetchLessonCancels(); fetchLessonNotes(); fetchCapacityOverrides(); fetchIrregularHolidays();
+    } finally {
+      GAS_REPLAY = false;
+    }
   }
 
   if (!DEMO_MODE && APPS_SCRIPT_URL) {
@@ -3284,6 +3349,47 @@ function initCalendar() {
   fetchFacilityStatus();
 
   if (DEMO_MODE) tryRender();
+}
+
+// Kept copy on screen: show a small "checking" bar and lock the booking buttons
+function setCalendarStale_(on) {
+  calendarStale = !!on;
+  document.body.classList.toggle('cal-stale', calendarStale);
+  var bar = document.getElementById('cal-stale-bar');
+  if (calendarStale && !bar) {
+    var cal = document.getElementById('calendar-grid');
+    if (cal && cal.parentNode) {
+      bar = document.createElement('div');
+      bar.id = 'cal-stale-bar';
+      bar.innerHTML = '<span class="cal-stale-dot"></span>最新の空きを確認中…';
+      cal.parentNode.insertBefore(bar, cal);
+    }
+  } else if (!calendarStale && bar) {
+    bar.remove();
+  }
+}
+
+function flashNote_(text) {
+  var n = document.getElementById('flash-note');
+  if (!n) { n = document.createElement('div'); n.id = 'flash-note'; document.body.appendChild(n); }
+  n.textContent = text;
+  n.classList.add('on');
+  clearTimeout(flashNote_.t);
+  flashNote_.t = setTimeout(function() { n.classList.remove('on'); }, 3500);
+}
+
+// A booking button pressed while the kept copy was shown: open it as soon as the fresh data says it is still bookable
+function runPendingBooking_() {
+  var want = pendingBookingSlot;
+  pendingBookingSlot = null;
+  if (!want) return;
+  var key = [want.date, want.studio, want.time, want.class_name].map(function(v) { return JSON.stringify(String(v || '')); });
+  var btn = Array.prototype.filter.call(document.querySelectorAll('.slot-book-btn'), function(b) {
+    var oc = b.getAttribute('onclick') || '';
+    return key.every(function(k) { return oc.indexOf(k) >= 0; });
+  })[0];
+  if (btn) btn.click();
+  else flashNote_('ごめんなさい、最新の状態ではこのレッスンは予約できません（満員など）');
 }
 
 // ===== 施設予約の取れ具合（管理者カレンダーだけ・2026-12-07） =====
@@ -3509,7 +3615,7 @@ function fetchSlotsFromAPI(callback) {
 
   fetchGasJson(APPS_SCRIPT_URL + '?action=slots&key=' + encodeURIComponent(AUTH_KEY))
     .then(function(data) { allSlots = data; slotsOk = true; mergeAndFinish(); })
-    .catch(function() { allSlots = []; slotsOk = true; mergeAndFinish(); });
+    .catch(function() { if (!calendarStale) allSlots = []; slotsOk = true; mergeAndFinish(); });
 
   fetchGasJson(APPS_SCRIPT_URL + '?action=list&key=' + encodeURIComponent(AUTH_KEY))
     .then(function(data) {
@@ -4196,6 +4302,11 @@ function initBookingModal() {
 }
 
 function openBookingModal(slot) {
+  if (calendarStale) {           // the kept copy may be old: wait for the fresh data, then open (or say it is full)
+    pendingBookingSlot = slot;
+    flashNote_('最新の空きを確認しています…数秒で開きます');
+    return;
+  }
   currentBookingSlot = slot;
   var modal = document.getElementById('booking-modal');
 
