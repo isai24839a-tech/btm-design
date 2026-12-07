@@ -750,6 +750,47 @@ body.category-future .navbar {
 .calendar-day .day-full-label + .day-full-label {
   margin-top: -1px;
 }
+/* Admin only: lesson day whose facility room is not held (❗) / waiting for the lottery (⏳) */
+.calendar-day .fac-flag {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  background: #E53935;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+  z-index: 2;
+  pointer-events: none;
+}
+.calendar-day .fac-flag.pending {
+  background: #FB8C00;
+  font-size: 10px;
+}
+.fac-day-notice {
+  margin: 0 0 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #5d1a1a;
+  background: #FFEBEE;
+  border-left: 4px solid #E53935;
+}
+.fac-day-notice.pending {
+  color: #5a4300;
+  background: #FFF8E1;
+  border-left-color: #FFB300;
+}
+.fac-day-notice small { color: #777; }
 
 /* Regular lesson card */
 .slot-card.regular-lesson {
@@ -2893,12 +2934,19 @@ var demoAnnouncements = [
   } else if (storedMode === 'member' || storedMode === 'admin') {
     isAdminMode = storedMode === 'admin';
     gate.classList.add('hidden');
-    if (storedCat === 'kids' || storedCat === 'future') {
-      currentCategory = storedCat;
-      showMainContent();
-    } else {
-      showCategorySelectScreen();
-    }
+    // Restore after the whole script has run: this gate runs mid-script, before later globals
+    // (CLASS_NAME_PRESETS, DAY_NAME_MAP, ...) are assigned — reloading as admin used to throw here
+    // and stop the rest of the script (2026-12-07 fix).
+    var restoreSession = function() {
+      if (storedCat === 'kids' || storedCat === 'future') {
+        currentCategory = storedCat;
+        showMainContent();
+      } else {
+        showCategorySelectScreen();
+      }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restoreSession);
+    else setTimeout(restoreSession, 0);
     return;
   }
 
@@ -3233,8 +3281,102 @@ function initCalendar() {
   }
 
   fetchRegularLessons(function() { regularsReady = true; tryRender(); });
+  fetchFacilityStatus();
 
   if (DEMO_MODE) tryRender();
+}
+
+// ===== 施設予約の取れ具合（管理者カレンダーだけ・2026-12-07） =====
+// PCの施設予約同期がGASへ毎日送るデータを、管理者パスワード付きのときだけ取りに行く。会員には一切出さない。
+var facilityStatus = null;
+
+function fetchFacilityStatus() {
+  if (!isAdminMode || !ADMIN_PASSWORD || DEMO_MODE || !APPS_SCRIPT_URL) return;
+  fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    body: JSON.stringify({ action: 'getFacilityStatus', adminKey: ADMIN_PASSWORD }),
+    redirect: 'follow'
+  })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+      if (!res || !res.success || !res.data || !isAdminMode) return;
+      facilityStatus = res.data;
+      if (document.getElementById('calendar-grid').querySelector('.calendar-day')) renderCalendar();
+    })
+    .catch(function() {});
+}
+
+function facHourRange_(time) {
+  var m = String(time || '').match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/);
+  if (!m) {
+    var one = String(time || '').match(/(\d{1,2}):(\d{2})/);
+    if (!one) return null;
+    var s1 = parseInt(one[1], 10) + parseInt(one[2], 10) / 60;
+    return [s1, s1 + 0.5];
+  }
+  var s = parseInt(m[1], 10) + parseInt(m[2], 10) / 60;
+  var e = parseInt(m[3], 10) + parseInt(m[4], 10) / 60;
+  if (e <= s) e = s + 0.5; // typo like 19:00〜18:50
+  return [s, e];
+}
+
+// Is [s,e] inside one room's back-to-back bookings at one of the facilities?
+function facCovered_(rows, isoDate, facs, s, e) {
+  var byRoom = {};
+  rows.forEach(function(x) {
+    if (x[0] !== isoDate || facs.indexOf(x[3]) < 0) return;
+    (byRoom[x[3] + '|' + x[4]] = byRoom[x[3] + '|' + x[4]] || []).push([x[1], x[2]]);
+  });
+  return Object.keys(byRoom).some(function(k) {
+    var iv = byRoom[k].sort(function(a, b) { return a[0] - b[0]; });
+    var cs = null, ce = null;
+    for (var i = 0; i < iv.length; i++) {
+      if (cs === null || iv[i][0] > ce) { cs = iv[i][0]; ce = iv[i][1]; }
+      else if (iv[i][1] > ce) { ce = iv[i][1]; }
+      if (cs <= s && ce >= e) return true;
+    }
+    return false;
+  });
+}
+
+// 'ok' | 'pending' (only covered with lottery applications) | 'missing' | null (not judged)
+function facilityCheck(dateStr, studio, time, category) {
+  if (!isAdminMode || !facilityStatus) return null;
+  var iso = dateStr.replace(/\//g, '-');
+  var now = new Date();
+  var todayIso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  if (iso < todayIso) return null;
+  var cat = String(category || currentCategory || '').toUpperCase();
+  var rule = (facilityStatus.rules || []).filter(function(r) {
+    return r.cat === cat && String(studio || '').indexOf(r.kw) >= 0;
+  })[0];
+  if (!rule) return null;
+  var hz = facilityStatus.horizon || {};
+  var facs = rule.fac.filter(function(f) { return iso <= (hz[f] || hz['*'] || ''); });
+  if (!facs.length) return null;
+  var range = facHourRange_(time);
+  if (!range) return null;
+  var held = facilityStatus.held || [];
+  if (facCovered_(held, iso, facs, range[0], range[1])) return 'ok';
+  if (facCovered_(held.concat(facilityStatus.pending || []), iso, facs, range[0], range[1])) return 'pending';
+  return 'missing';
+}
+
+// Lessons of the day (shown category) with their facility state: [{studio,time,name,state}]
+function facilityIssuesForDate(dateStr) {
+  if (!isAdminMode || !facilityStatus) return [];
+  var out = [];
+  getRegularLessonsForDate(dateStr).forEach(function(r) {
+    if (isLessonCancelled(dateStr, r.studio, r.time)) return;
+    var st = facilityCheck(dateStr, r.studio, r.time, r.category);
+    if (st === 'missing' || st === 'pending') out.push({ studio: r.studio, time: r.time, name: r.class_name, state: st });
+  });
+  getFilteredSlots().forEach(function(sl) {
+    if (sl.date !== dateStr) return;
+    var st = facilityCheck(dateStr, sl.studio, sl.time, sl.category);
+    if (st === 'missing' || st === 'pending') out.push({ studio: sl.studio, time: sl.time, name: sl.class_name, state: st });
+  });
+  return out;
 }
 
 // ===== REGULAR LESSONS =====
@@ -3620,6 +3762,14 @@ function renderCalendar() {
       if (isFullDay) classes.push('is-full');
       html += '<div class="' + classes.join(' ') + '"' + (dayStyles.length ? ' style="' + dayStyles.join(';') + '"' : '') + ' onclick="selectDate(\'' + dateStr + '\')">';
       html += '<span class="day-number">' + d + '</span>';
+      if (isAdminMode && facilityStatus) {
+        var facIssues = facilityIssuesForDate(dateStr);
+        if (facIssues.some(function(x) { return x.state === 'missing'; })) {
+          html += '<span class="fac-flag" title="施設が取れていないレッスンがあります">!</span>';
+        } else if (facIssues.length) {
+          html += '<span class="fac-flag pending" title="抽選の結果待ちのレッスンがあります">待</span>';
+        }
+      }
       if (fullLabels) {
         html += fullLabels;
       } else if (lessonDates[dateStr] || (hasRegular && !allRegularsCancelled)) {
@@ -3726,6 +3876,20 @@ function renderDayLessons(dateStr) {
 
   var html = '<div class="day-lessons-header">' + escapeHtml(dateLabel) + ' のレッスン</div>';
   html += bookingsNoticeHtml();
+  if (isAdminMode && facilityStatus && !irregHolidayMatch) {
+    var facIssues = facilityIssuesForDate(dateStr);
+    var facMissing = facIssues.filter(function(x) { return x.state === 'missing'; });
+    var facPending = facIssues.filter(function(x) { return x.state === 'pending'; });
+    var facLine = function(x) { return '・' + escapeHtml(x.time || '') + ' ' + escapeHtml(x.studio || '') + ' ' + escapeHtml(x.name || ''); };
+    if (facMissing.length) {
+      html += '<div class="fac-day-notice">❗ 施設が取れていないレッスン（管理者だけに表示）<br>' + facMissing.map(facLine).join('<br>') +
+        '<br><small>施設予約 ' + escapeHtml(facilityStatus.built || '') + ' 時点</small></div>';
+    }
+    if (facPending.length) {
+      html += '<div class="fac-day-notice pending">⏳ 抽選の結果待ち（管理者だけに表示）<br>' + facPending.map(facLine).join('<br>') +
+        '<br><small>施設予約 ' + escapeHtml(facilityStatus.built || '') + ' 時点</small></div>';
+    }
+  }
   html += '<div class="day-lessons-grid">';
 
   // Regular lessons first

@@ -411,6 +411,7 @@ body {
     <li><a href="#sec-capacity">この日だけ定員を変える（FUTURE）</a></li>
     <li><a href="#sec-proxy">生徒さんの代わりに予約を入れる（FUTURE）</a></li>
     <li><a href="#sec-absence">欠席連絡を確認・削除する（FUTURE）</a></li>
+    <li><a href="#sec-facility">施設が取れていない日のマーク</a></li>
     <li><a href="#sec-signout">サインアウトする</a></li>
   </ol>
 </div>
@@ -1172,9 +1173,40 @@ body {
   </div>
 </div>
 
-<!-- ========== 17. サインアウト ========== -->
+<!-- ========== 17. 施設の取れ具合 ========== -->
+<div class="section" id="sec-facility">
+  <h2>17. 施設が取れていない日のマーク</h2>
+
+  <p>管理者でログインしているときだけ、カレンダーの日付の右上に丸いマークが付きます（<strong>生徒さんの画面には出ません</strong>）。</p>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-content">
+      <p><strong><span style="display:inline-flex;width:18px;height:18px;border-radius:50%;background:#E53935;color:#fff;font-weight:900;font-size:12px;align-items:center;justify-content:center">!</span> 赤 = レッスンがあるのに、その時間の施設（部屋）が取れていない日</strong></p>
+      <p><strong><span style="display:inline-flex;width:18px;height:18px;border-radius:50%;background:#FB8C00;color:#fff;font-weight:900;font-size:10px;align-items:center;justify-content:center">待</span> オレンジ = 抽選に申し込み済みで、結果待ちの日</strong></p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-content">
+      <p><strong>日付をタップすると、取れていないレッスンが上に一覧で出ます</strong></p>
+      <p>お休みの日なら「この日はお休み」や不定休に登録するとマークは消えます。施設を取ったら、翌朝（または夜）の自動更新でマークが消えます。</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-content">
+      <p><strong>マークが付くのは、今日から「抽選の受付が始まった月」まで</strong></p>
+      <p>それより先の月は、まだ施設を取れないのが普通なのでマークは付きません。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 18. サインアウト ========== -->
 <div class="section" id="sec-signout">
-  <h2>17. サインアウトする</h2>
+  <h2>18. サインアウトする</h2>
 
   <div class="step">
     <div class="step-num">1</div>
