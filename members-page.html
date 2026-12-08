@@ -747,6 +747,15 @@ body.category-future .navbar {
   background: #E2B93B;
   border: 1px solid #E2B93B;
 }
+.day-full-label.open {
+  color: #fff;
+  background: #2E9E5B;
+  border: 1px solid #2E9E5B;
+  padding: 1px 4px;
+  line-height: 1.25;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
 .calendar-day .day-full-label + .day-full-label {
   margin-top: -1px;
 }
@@ -3842,6 +3851,24 @@ function renderCalendar() {
         if (regFull) fullLabels += '<span class="day-full-label reg">定期満</span>';
         if (choreoFull) fullLabels += '<span class="day-full-label choreo">振付満</span>';
         if (otherFull) fullLabels += '<span class="day-full-label">満</span>';
+        // A full type must not hide another type that still has room (2026-12-08: 1/9 showed only 振付満 while 定期 had 1 seat left)
+        if (fullLabels) {
+          var openRooms = [];
+          activeRegulars.forEach(function(r) {
+            var capOvrR = getCapacityOverrideData(dateStr, r.studio, r.time, r.class_name);
+            var mx = Number(capOvrR ? capOvrR.max : (r.max || 0)) || 0;
+            var left = mx === 0 ? 999 : mx - getRegularLessonMembers(dateStr, r).filter(function(m) { return !m.absent; }).length;
+            if (left > 0) openRooms.push(left);
+          });
+          daySlots.forEach(function(s) {
+            var left = (s.max === 0 || s.max === '0') ? 999 : (s.available || 0);
+            if (left > 0) openRooms.push(left);
+          });
+          if (openRooms.length) {
+            var minLeft = Math.min.apply(null, openRooms);
+            fullLabels += '<span class="day-full-label open">' + (minLeft <= 2 ? '残' + minLeft : '空き') + '</span>';
+          }
+        }
         // Gray the whole cell only when everything bookable that day is full
         isFullDay = isFullDay && (activeRegulars.length === 0 || regFull);
         // Team color the day cell (2026-09-04): 単発枠 day → solid bg, 定期 day → border + tint.
