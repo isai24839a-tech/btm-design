@@ -2854,6 +2854,8 @@ body.cal-stale .slot-book-btn { opacity:.55; }
 
 <!-- Help Button (outside main-content so it's always visible after login) -->
 <button class="help-btn" id="help-btn" title="ヘルプ" onclick="openHelp()" style="display:none">? ヘルプ</button>
+<script src="coach-tour.js?v=20261210"></script>
+<script src="member_tour.js?v=20261210"></script>
 
 <script>
 // ===== CONFIGURATION =====
@@ -3127,6 +3129,9 @@ function openFacilityBoard() {
 function openHelp() {
   if (isAdminMode) {
     window.open('admin-manual.html', '_blank');
+  } else if (window.CoachTour && typeof startMemberTour === 'function') {
+    // Member: on-screen "?" tour (member_tour.js); the text manual is linked from inside the tour
+    startMemberTour();
   } else if (currentCategory === 'future') {
     window.open('member-manual-future.html', '_blank');
   } else {
@@ -3139,6 +3144,8 @@ function showMainContent() {
   mainContent.style.display = 'block';
   void mainContent.offsetHeight;
   mainContent.classList.add('visible');
+  // Help button: also when the session is restored straight into a class (it used to appear only via the class screen)
+  document.getElementById('help-btn').style.display = 'flex';
 
   // Apply selected category to schedule + announcements panels
   var panel = document.getElementById('panel-schedule');
